@@ -33,6 +33,40 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Ensure google-services.json exists for CI build
+        env:
+          GOOGLE_SERVICES_SECRET: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_SECRET" ]; then
+            printf '%s' "$GOOGLE_SERVICES_SECRET" > app/google-services.json
+          elif [ ! -f app/google-services.json ]; then
+            echo "::warning::app/google-services.json missing in repo; generating CI placeholder. Add GOOGLE_SERVICES_JSON secret or export APK from AI Studio for live Firebase Auth."
+            node -e '
+              const fs = require("fs");
+              const cfg = {
+                project_info: {
+                  project_number: "000000000000",
+                  project_id: "ci-placeholder-project",
+                  storage_bucket: "ci-placeholder-project.firebasestorage.app"
+                },
+                client: [{
+                  client_info: {
+                    mobilesdk_app_id: "1:000000000000:android:1111111111111111",
+                    android_client_info: { package_name: "com.aistudio.tactical5v5.xk7mnp" }
+                  },
+                  oauth_client: [{
+                    client_id: "000000000000-ciplaceholder.apps.googleusercontent.com",
+                    client_type: 3
+                  }],
+                  api_key: [{ current_key: "AIzaSyCIPlaceholderKey0000000000000000" }],
+                  services: { appinvite_service: { other_platform_oauth_client: [] } }
+                }],
+                configuration_version: "1"
+              };
+              fs.writeFileSync("app/google-services.json", JSON.stringify(cfg, null, 2));
+            '
+          fi
+
       - name: Build Debug APK
         run: gradle :app:assembleDebug
 
