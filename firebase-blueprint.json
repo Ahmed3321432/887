@@ -1,0 +1,215 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Player career profile and tactical statistics owned by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID matching the document ID."
+        },
+        "callsign": {
+          "type": "string",
+          "description": "Player tactical callsign (2-24 chars)."
+        },
+        "matchesPlayed": {
+          "type": "integer",
+          "description": "Total completed matches."
+        },
+        "matchesWon": {
+          "type": "integer",
+          "description": "Total matches won."
+        },
+        "totalKills": {
+          "type": "integer",
+          "description": "Cumulative eliminations."
+        },
+        "totalDeaths": {
+          "type": "integer",
+          "description": "Cumulative deaths."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "callsign",
+        "matchesPlayed",
+        "matchesWon",
+        "totalKills",
+        "totalDeaths",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Private career match summary stored under a user's matchHistory subcollection.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "roomCode": {
+          "type": "string",
+          "description": "Room code or BOT5V5 identifier."
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["BOT_MATCH", "ONLINE_ROOM"],
+          "description": "Match mode."
+        },
+        "alphaScore": {
+          "type": "integer",
+          "description": "Final Alpha team round score."
+        },
+        "bravoScore": {
+          "type": "integer",
+          "description": "Final Bravo team round score."
+        },
+        "playerTeam": {
+          "type": "string",
+          "enum": ["ALPHA", "BRAVO"],
+          "description": "Team played by the user."
+        },
+        "won": {
+          "type": "boolean",
+          "description": "Whether the player's team won."
+        },
+        "kills": {
+          "type": "integer",
+          "description": "Player kills in the match."
+        },
+        "deaths": {
+          "type": "integer",
+          "description": "Player deaths in the match."
+        },
+        "finalCredits": {
+          "type": "integer",
+          "description": "Player credits at match end."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "roomCode",
+        "mode",
+        "alphaScore",
+        "bravoScore",
+        "playerTeam",
+        "won",
+        "kills",
+        "deaths",
+        "finalCredits",
+        "createdAt"
+      ]
+    },
+    "MatchRoom": {
+      "title": "MatchRoom",
+      "description": "Online 5v5 tactical custom room keyed by a 6-character alphanumeric room code.",
+      "type": "object",
+      "properties": {
+        "hostId": {
+          "type": "string",
+          "description": "Room creator UID (immutable)."
+        },
+        "roomName": {
+          "type": "string",
+          "description": "Custom room label (2-32 chars)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["WAITING", "BUY_PHASE", "COMBAT", "ROUND_END", "FINISHED"],
+          "description": "Current match/round lifecycle phase."
+        },
+        "currentRound": {
+          "type": "integer",
+          "description": "Current round number (1-13)."
+        },
+        "alphaScore": {
+          "type": "integer",
+          "description": "Alpha team rounds won."
+        },
+        "bravoScore": {
+          "type": "integer",
+          "description": "Bravo team rounds won."
+        },
+        "phaseEndsAtMs": {
+          "type": "integer",
+          "description": "Synchronized epoch ms deadline for current phase."
+        },
+        "lastRoundWinner": {
+          "type": "string",
+          "enum": ["", "ALPHA", "BRAVO"],
+          "description": "Winner of the previous round."
+        },
+        "lastRoundReason": {
+          "type": "string",
+          "enum": ["", "ELIMINATION", "OBJECTIVE", "TIME"],
+          "description": "Reason the previous round ended."
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "Bounded list of up to 10 member UIDs in the room."
+        },
+        "players": {
+          "type": "object",
+          "description": "Bounded map (max 10 entries) of uid -> synchronized player combat, economy, and position state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "hostId",
+        "roomName",
+        "status",
+        "currentRound",
+        "alphaScore",
+        "bravoScore",
+        "phaseEndsAtMs",
+        "lastRoundWinner",
+        "lastRoundReason",
+        "memberUids",
+        "players",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated player career profile."
+    },
+    "/users/{userId}/matchHistory/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Owner-isolated career match history entries."
+    },
+    "/rooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/MatchRoom" },
+      "description": "Online 5v5 custom match room keyed by 6-char room code."
+    }
+  }
+}

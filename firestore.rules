@@ -1,0 +1,212 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.callsign is string && data.callsign.size() >= 2 && data.callsign.size() <= 24 &&
+             data.matchesPlayed is int && data.matchesPlayed >= 0 &&
+             data.matchesWon is int && data.matchesWon >= 0 &&
+             data.totalKills is int && data.totalKills >= 0 &&
+             data.totalDeaths is int && data.totalDeaths >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMatchRecord(data, userId) {
+      return data.userId == userId &&
+             data.roomCode is string && data.roomCode.size() >= 3 && data.roomCode.size() <= 12 &&
+             data.mode in ['BOT_MATCH', 'ONLINE_ROOM'] &&
+             data.alphaScore is int && data.alphaScore >= 0 && data.alphaScore <= 20 &&
+             data.bravoScore is int && data.bravoScore >= 0 && data.bravoScore <= 20 &&
+             data.playerTeam in ['ALPHA', 'BRAVO'] &&
+             data.won is bool &&
+             data.kills is int && data.kills >= 0 && data.kills <= 100 &&
+             data.deaths is int && data.deaths >= 0 && data.deaths <= 100 &&
+             data.finalCredits is int && data.finalCredits >= 0 && data.finalCredits <= 25000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidPlayerSlot(slot, expectedUid) {
+      return slot is map &&
+             slot.size() == 17 &&
+             slot.uid == expectedUid &&
+             slot.callsign is string && slot.callsign.size() <= 24 &&
+             slot.team in ['ALPHA', 'BRAVO'] &&
+             slot.ready is bool && slot.alive is bool &&
+             slot.hp is int && slot.hp >= 0 && slot.hp <= 100 &&
+             slot.armor is int && slot.armor >= 0 && slot.armor <= 50 &&
+             slot.credits is int && slot.credits >= 0 && slot.credits <= 25000 &&
+             slot.weaponId in ['PISTOL', 'SMG', 'RIFLE', 'SHOTGUN', 'SNIPER'] &&
+             slot.kills is int && slot.kills >= 0 &&
+             slot.deaths is int && slot.deaths >= 0 &&
+             slot.streak is int && slot.streak >= 0 &&
+             slot.posX is number && slot.posZ is number && slot.yaw is number &&
+             slot.lastShotSeq is int && slot.lastShotSeq >= 0 &&
+             slot.lastShotHitUid is string && slot.lastShotHitUid.size() <= 128;
+    }
+
+    function isValidRoom(data) {
+      return data.hostId is string && data.hostId.size() <= 128 &&
+             data.roomName is string && data.roomName.size() >= 2 && data.roomName.size() <= 32 &&
+             data.status in ['WAITING', 'BUY_PHASE', 'COMBAT', 'ROUND_END', 'FINISHED'] &&
+             data.currentRound is int && data.currentRound >= 1 && data.currentRound <= 13 &&
+             data.alphaScore is int && data.alphaScore >= 0 && data.alphaScore <= 13 &&
+             data.bravoScore is int && data.bravoScore >= 0 && data.bravoScore <= 13 &&
+             data.phaseEndsAtMs is int && data.phaseEndsAtMs >= 0 &&
+             data.lastRoundWinner in ['', 'ALPHA', 'BRAVO'] &&
+             data.lastRoundReason in ['', 'ELIMINATION', 'OBJECTIVE', 'TIME'] &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 10 &&
+             data.players is map && data.players.size() >= 1 && data.players.size() <= 10 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Owner-isolated career profile
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().size() == 8 &&
+                       incoming().keys().hasAll([
+                         'userId', 'callsign', 'matchesPlayed', 'matchesWon',
+                         'totalKills', 'totalDeaths', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'callsign', 'matchesPlayed', 'matchesWon',
+                         'totalKills', 'totalDeaths', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /matchHistory/{matchId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(matchId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+                         isValidId(userId) &&
+                         isValidId(matchId) &&
+                         request.auth.uid == userId &&
+                         incoming().size() == 11 &&
+                         incoming().keys().hasAll([
+                           'userId', 'roomCode', 'mode', 'alphaScore', 'bravoScore',
+                           'playerTeam', 'won', 'kills', 'deaths', 'finalCredits', 'createdAt'
+                         ]) &&
+                         isValidMatchRecord(incoming(), userId);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(matchId) && request.auth.uid == userId;
+      }
+    }
+
+    // Online 5v5 custom rooms keyed by 6-char uppercase code
+    match /rooms/{roomCode} {
+      allow get: if isSignedIn() && isValidRoomCode(roomCode);
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidRoomCode(roomCode) &&
+                       incoming().size() == 13 &&
+                       incoming().keys().hasAll([
+                         'hostId', 'roomName', 'status', 'currentRound', 'alphaScore',
+                         'bravoScore', 'phaseEndsAtMs', 'lastRoundWinner', 'lastRoundReason',
+                         'memberUids', 'players', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().hostId == request.auth.uid &&
+                       incoming().status == 'WAITING' &&
+                       incoming().memberUids == [request.auth.uid] &&
+                       incoming().players.size() == 1 &&
+                       request.auth.uid in incoming().players &&
+                       isValidPlayerSlot(incoming().players[request.auth.uid], request.auth.uid) &&
+                       isValidRoom(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidRoomCode(roomCode) &&
+                       existing().status != 'FINISHED' &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidRoom(incoming()) &&
+                       (!(request.auth.uid in incoming().players) || isValidPlayerSlot(incoming().players[request.auth.uid], request.auth.uid)) && (
+                         // Action 1: Join room while WAITING (max 10 players)
+                         (
+                           existing().status == 'WAITING' &&
+                           !(request.auth.uid in existing().memberUids) &&
+                           existing().memberUids.size() < 10 &&
+                           incoming().memberUids.hasAll(existing().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                           request.auth.uid in incoming().memberUids &&
+                           incoming().players.diff(existing().players).affectedKeys().hasOnly([request.auth.uid]) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'players', 'updatedAt'])
+                         ) ||
+                         // Action 2: Non-host member leaves room
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           request.auth.uid != existing().hostId &&
+                           existing().memberUids.hasAll(incoming().memberUids) &&
+                           !(request.auth.uid in incoming().memberUids) &&
+                           incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                           !(request.auth.uid in incoming().players) &&
+                           incoming().players.diff(existing().players).affectedKeys().hasOnly([request.auth.uid]) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'players', 'updatedAt'])
+                         ) ||
+                         // Action 3: Room member updates own player slot
+                         (
+                           request.auth.uid in existing().memberUids &&
+                           request.auth.uid in incoming().players &&
+                           incoming().players.diff(existing().players).affectedKeys().hasOnly([request.auth.uid]) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['players', 'updatedAt'])
+                         ) ||
+                         // Action 4: Host drives match/round state transitions and round-end economy sync
+                         (
+                           request.auth.uid == existing().hostId &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'status', 'currentRound', 'alphaScore', 'bravoScore',
+                             'phaseEndsAtMs', 'lastRoundWinner', 'lastRoundReason',
+                             'players', 'updatedAt'
+                           ])
+                         )
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidRoomCode(roomCode) &&
+                       existing().hostId == request.auth.uid &&
+                       existing().status == 'WAITING';
+    }
+  }
+}

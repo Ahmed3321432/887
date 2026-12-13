@@ -1,0 +1,6 @@
+{
+  "name": "Sector 5",
+  "description": "لعبة تصويب تكتيكية 5 ضد 5 بنظام الجولات والاقتصاد، أسلحة متنوعة، خريطة متوازنة، وغرف أونلاين بالكود.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
