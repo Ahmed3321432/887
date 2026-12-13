@@ -68,9 +68,39 @@ fun AppContent() {
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
+    var offlinePracticeSessionKey by remember { mutableStateOf<String?>(null) }
+
     val user = currentUser
     if (user == null) {
-        AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
+        val practiceKey = offlinePracticeSessionKey
+        if (practiceKey != null) {
+            val matchViewModel: MatchViewModel = viewModel(
+                key = practiceKey,
+                factory = viewModelFactory {
+                    initializer {
+                        MatchViewModel(
+                            profileRepository = null,
+                            roomRepository = null,
+                            currentUserId = "local_guest",
+                            callsign = "Guest Ops",
+                            initialOnlineRoom = null,
+                            fillWithBots = true
+                        )
+                    }
+                }
+            )
+            MatchArenaScreen(
+                viewModel = matchViewModel,
+                onExitToLobby = { offlinePracticeSessionKey = null }
+            )
+        } else {
+            AuthScreen(
+                onAuthSuccess = { currentUser = Firebase.auth.currentUser },
+                onStartOfflinePractice = {
+                    offlinePracticeSessionKey = "offline_${System.currentTimeMillis()}"
+                }
+            )
+        }
     } else {
         val uid = user.uid
         val defaultName = user.displayName?.takeIf { it.isNotBlank() } ?: "Operator"

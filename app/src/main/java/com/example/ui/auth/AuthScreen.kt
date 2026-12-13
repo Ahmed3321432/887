@@ -24,12 +24,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MonetizationOn
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -63,7 +65,8 @@ import com.example.ui.theme.TacticalSlate
 
 @Composable
 fun AuthScreen(
-    onAuthSuccess: () -> Unit
+    onAuthSuccess: () -> Unit,
+    onStartOfflinePractice: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -219,6 +222,7 @@ fun AuthScreen(
                         scope = scope,
                         onAuthCancelled = {
                             isSigningIn = false
+                            errorMessage = "تم إلغاء نافذة تسجيل الدخول بحساب Google. حاول مرة أخرى واختر حسابك."
                         }
                     )
                 },
@@ -258,6 +262,36 @@ fun AuthScreen(
                     )
                 }
             }
+
+            OutlinedButton(
+                onClick = onStartOfflinePractice,
+                enabled = !isSigningIn,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .testTag("offline_practice_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.PlayArrow,
+                    contentDescription = "تجربة اللعب أوفلاين",
+                    tint = TacticalCyan
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "تجربة اللعب أوفلاين الآن (5 ضد 5 بوتات)",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TacticalCyan,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            Text(
+                text = "طور الأوفلاين يتيح لك تجربة الخريطة والأسلحة ونظام الاقتصاد مباشرة بدون حساب. الغرف الأونلاين تتطلب تسجيل الدخول بحساب Google.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }

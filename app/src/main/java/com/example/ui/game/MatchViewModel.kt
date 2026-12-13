@@ -21,8 +21,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class MatchViewModel(
-    private val profileRepository: ProfileRepository,
-    private val roomRepository: RoomRepository,
+    private val profileRepository: ProfileRepository?,
+    private val roomRepository: RoomRepository?,
     private val currentUserId: String,
     private val callsign: String,
     initialOnlineRoom: MatchRoom?,
@@ -106,7 +106,7 @@ class MatchViewModel(
                             lastShotHitUid = hitUid
                         )
                     }
-                    roomRepository.hostTransitionMatch(
+                    roomRepository?.hostTransitionMatch(
                         roomCode = code,
                         status = status,
                         currentRound = round,
@@ -127,7 +127,7 @@ class MatchViewModel(
 
     private fun observeOnlineRoom(code: String) {
         remoteObserveJob = viewModelScope.launch {
-            roomRepository.observeRoom(code).collect { room ->
+            roomRepository?.observeRoom(code)?.collect { room ->
                 if (room != null) {
                     engine.syncFromOnlineRoom(
                         roomPlayers = room.parsedPlayers(),
@@ -177,7 +177,7 @@ class MatchViewModel(
         val (shotSeq, hitUid) = engine.getLocalSyncPayload()
         if (forceImmediate) lastRemoteSyncMs = System.currentTimeMillis()
         viewModelScope.launch {
-            roomRepository.updateOwnSlot(
+            roomRepository?.updateOwnSlot(
                 roomCode = roomCode,
                 slot = RoomPlayerSlot(
                     uid = currentUserId,
@@ -203,10 +203,11 @@ class MatchViewModel(
     }
 
     private fun persistMatchResult(snap: MatchStateSnapshot) {
+        val repo = profileRepository ?: return
         val local = snap.localPlayer ?: return
         val won = snap.matchWinner == local.team
         viewModelScope.launch {
-            profileRepository.recordMatchResult(
+            repo.recordMatchResult(
                 roomCode = snap.roomCode,
                 mode = if (snap.isOnlineRoom) "ONLINE_ROOM" else "BOT_MATCH",
                 alphaScore = snap.alphaScore,
